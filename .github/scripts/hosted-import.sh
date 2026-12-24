@@ -46,6 +46,11 @@ echo "::group::unpacking $(du -h "$_tar" | cut -f1)"
 mkdir -p "${UGC_WORK}"
 zstd -dc -T0 "$_tar" | tar -xf - -C "${UGC_WORK}"
 rm -rf "$dl"
+if [ ! -d "${UGC_WORK}/chromium-android-extension/patches" ]; then
+    git clone --depth 1 -b "${EXT_PATCHES_BRANCH:-master}" \
+        "${EXT_PATCHES_REPO:-https://github.com/NICKZZIN/chromium-android-extension.git}" \
+        "${UGC_WORK}/chromium-android-extension"
+fi
 echo "::endgroup::"
 
 df -h / /mnt
