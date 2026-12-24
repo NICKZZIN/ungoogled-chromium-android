@@ -32,6 +32,16 @@ on:
         required: false
         default: 0
         type: number
+      prepare_only:
+        description: 'run only prep (patch + gn gen validation, skip ninja)'
+        required: false
+        default: false
+        type: boolean
+      allow_unsigned_release:
+        description: 'allow publishing dev/test APK without release .idsig signature'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: build-hosted-${{ inputs.architecture || 'all' }}
@@ -55,10 +65,11 @@ jobs:
       chromium_source: ${{ inputs.chromium_source || 'github' }}
       source_run_id: ${{ inputs.source_run_id }}
       threads: ${{ fromJSON(inputs.threads || '0') }}
+      prepare_only: ${{ inputs.prepare_only || false }}
 
   release:
     needs: build
-    if: ${{ (github.event_name == 'push' && github.ref_name || inputs.release_name) != '' && needs.build.result == 'success' }}
+    if: ${{ !inputs.prepare_only && (github.event_name == 'push' && github.ref_name || inputs.release_name) != '' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -75,11 +86,13 @@ jobs:
           files=()
           while IFS= read -r f; do files+=("$f"); done < <(find rel -name 'ChromePublic_*.apk' -o -name 'ChromePublic_arm64.aab' -o -name 'SystemWebView_*.apk')
           [ "${#files[@]}" -gt 0 ] || { echo "FATAL: no release files found"; exit 1; }
-          for f in "${files[@]}"; do
-              case "$f" in
-                  *.apk) [ -f "${f}.idsig" ] || { echo "FATAL: $f is not release-signed, refusing to publish"; exit 1; } ;;
-              esac
-          done
+          if [ "${{ inputs.allow_unsigned_release }}" != "true" ]; then
+            for f in "${files[@]}"; do
+                case "$f" in
+                    *.apk) [ -f "${f}.idsig" ] || { echo "FATAL: $f is not release-signed, refusing to publish (enable allow_unsigned_release for dev builds)"; exit 1; } ;;
+                esac
+            done
+          fi
           printf 'releasing %s with:\n' "$NAME"
           printf '  %s\n' "${files[@]}"
           gh release create "$NAME" "${files[@]}" \

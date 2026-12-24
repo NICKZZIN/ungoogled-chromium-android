@@ -95,11 +95,14 @@ echo "arch: $ARCH, target: $TARGET, target expanded: ${TARGET_EXPANDED}, debug: 
 
 path_modified=false
 
+EXT_PATCHES_REPO="${EXT_PATCHES_REPO:-https://github.com/NICKZZIN/chromium-android-extension.git}"
+EXT_PATCHES_BRANCH="${EXT_PATCHES_BRANCH:-master}"
+
 function prepare_repos {
   git config --global http.lowSpeedLimit 1000
   git config --global http.lowSpeedTime 900
 
-  declare -a arr=("depot_tools" "src" "ungoogled-chromium" ".cipd")
+  declare -a arr=("depot_tools" "src" "ungoogled-chromium" "chromium-android-extension" ".cipd")
   for dname in "${arr[@]}"
   do
     if [[ -d "$dname" ]]
@@ -114,6 +117,12 @@ function prepare_repos {
   ## Clone ungoogled-chromium repo
   git clone https://github.com/ungoogled-software/ungoogled-chromium.git -b ${ungoogled_chromium_version}-${ungoogled_chromium_revision} \
    || return $?
+
+  ## Clone modular Android extension compatibility patches unless overridden locally
+  if [[ -z "${EXT_PATCHES_DIR:-}" ]]; then
+    git clone --depth 1 -b "${EXT_PATCHES_BRANCH}" "${EXT_PATCHES_REPO}" chromium-android-extension \
+     || return $?
+  fi
 
   CHROMIUM_SOURCE="${CHROMIUM_SOURCE:-https://chromium.googlesource.com/chromium/src.git}"
   mkdir -p src
@@ -195,9 +204,14 @@ output_folder="out/Default"
 uc_keystore="$PWD/../uc_keystore/uc-release-key.keystore"
 stamp_file="src/${output_folder}/.build-stamp"
 
+ext_patches_dir="${EXT_PATCHES_DIR:-chromium-android-extension/patches}"
+
 build_fingerprint() {
   printf '%s\n' "${chromium_version}-${ungoogled_chromium_android_revision}"
   ( cat patches/series; find patches -name '*.patch' -type f | sort | xargs cat ) | sha256sum | cut -d' ' -f1
+  if [[ -f "${ext_patches_dir}/series" ]]; then
+    ( cat "${ext_patches_dir}/series"; find "${ext_patches_dir}" -name '*.patch' -type f | sort | xargs cat ) | sha256sum | cut -d' ' -f1
+  fi
   cat build.sh .build_config .gclient android_flags.gn android_flags.release.gn \
       android_flags.debug.gn 2>/dev/null | sha256sum | cut -d' ' -f1
 }
@@ -281,6 +295,13 @@ if [ "$RESUME" != y ]; then
   # Additional Source Patches
   ## Extra fixes for Chromium source
   python3 ungoogled-chromium/utils/patches.py apply src patches
+  ## Modular Android extension compatibility patches
+  if [[ -f "${ext_patches_dir}/series" ]]; then
+    python3 ungoogled-chromium/utils/patches.py apply src "${ext_patches_dir}"
+  else
+    echo "FATAL: extension patches series not found at ${ext_patches_dir}/series"
+    exit 11
+  fi
   ## Second pruning list
   pruning_list_2="pruning_2.list"
   python3 ungoogled-chromium/utils/prune_binaries.py src ${pruning_list_2} --keep-contingent-paths || true

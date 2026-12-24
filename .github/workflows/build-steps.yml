@@ -17,6 +17,10 @@ on:
         required: false
         type: number
         default: 0
+      prepare_only:
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   prep:
@@ -42,11 +46,13 @@ jobs:
           --arch "${{ inputs.architecture }}"
           --target chrome_modern_target
       - name: Pack build tree
+        if: ${{ !inputs.prepare_only }}
         shell: bash
         env:
           UGC_WORK: /mnt/ugc
         run: .github/scripts/hosted-export.sh
       - name: Save build tree
+        if: ${{ !inputs.prepare_only }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: build-tree-${{ inputs.architecture }}
@@ -59,7 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     needs: prep
-    if: ${{ !cancelled() && (needs.prep.result == 'success' || needs.prep.result == 'skipped') }}
+    if: ${{ !inputs.prepare_only && !cancelled() && (needs.prep.result == 'success' || needs.prep.result == 'skipped') }}
     outputs:
       status: ${{ steps.stage.outputs.status }}
     steps:

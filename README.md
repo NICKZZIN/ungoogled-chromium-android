@@ -258,11 +258,21 @@ For a more customized building process, see building instructions from [the orig
 
 ## Extensions
 
-*The extension support version has been discontinued.* The last version is `88.0.4324.182`. It will still be available for downloading, but no new version will be released.
+Full browser extension support (Manifest V2 and Manifest V3) for both smartphones and tablets is actively maintained on Chromium `158+` via the modular companion patchset [`NICKZZIN/chromium-android-extension`](https://github.com/NICKZZIN/chromium-android-extension).
 
-The extension patches can be found at [chromium-android-extension](https://github.com/wchen342/chromium-android-extension). Anyone interested is welcomed to fork and keeps working on it.
+`build.sh` automatically clones and applies the extension compatibility modules (`compat-01` through `compat-09`) on top of the base `ungoogled-chromium-android` patches:
 
-*Re-supporting extensions is being worked on, since many Android browsers now carry extension support.*
+* **Phone Toolbar & 3-Dot Menu Popups:** Renders the extensions container on `ToolbarPhone`, supports popups for both pinned and unpinned extensions (with mobile viewport scaling and `SelectFileDialog` protection), and lists active extensions directly in the main 3-dot menu.
+* **Installation (100% Ungoogled):** Supports direct `.crx` installs (MIME + `Cr24` magic-header detection enabled by default on Android, opt-out via `chrome://flags/#extension-mime-request-handling`), **Load CRX** and **Load unpacked** (with Android SAF `_locales` fast-path) in `chrome://extensions`, Opera/Edge Add-ons, and 1-click Chrome Web Store installs via **Chromium Web Store** (with automatic Desktop UA on extension stores and zero Google login/services).
+* **Stability & Overrides:** Keeps extension processes at `ChildProcessImportance.IMPORTANT` with 3-second quiet auto-reload, supports full Manifest V2, enables `chrome_settings_overrides` / extension NTP overrides, stabilizes Incognito mode, improves `chrome://extensions` touch scrolling, and includes an isolated on-device DevTools module (`compat-09`).
+
+To test local extension patches without pushing first:
+
+```bash
+EXT_PATCHES_DIR=/path/to/chromium-android-extension/patches ./build.sh -a arm64 -t chrome_modern_target -p
+```
+
+*Legacy Chromium `88.0.4324.182` patches remain archived on the `legacy-chromium-88` branch of `chromium-android-extension`.*
 
 ## Credits
 
